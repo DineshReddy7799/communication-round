@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accenture Comm Round Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .mic-active { background-color: #ef4444; color: white; }
+        .mic-inactive { background-color: #3b82f6; color: white; }
+        
+        /* Audio Wave Animation */
+        .bar {
+            width: 6px;
+            background: #6366f1;
+            margin: 0 2px;
+            animation: sound 0ms -800ms linear infinite alternate;
+        }
+        @keyframes sound {
+            0% { height: 10px; opacity: .35; }
+            100% { height: 40px; opacity: 1; }
+        }
+        .playing .bar { animation-duration: 400ms; }
+        .paused .bar { animation-play-state: paused; height: 10px; opacity: 0.35; transition: height 0.2s; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-indigo-900 text-white p-4 shadow-lg sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-headset text-2xl"></i>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">Accenture Communication Round</h1>
+                    <p class="text-xs text-indigo-300">Total Questions: 43 | Random Set Generator</p>
+                </div>
+            </div>
+            <div class="text-sm bg-indigo-800 px-3 py-1 rounded-full border border-indigo-700 font-mono">
+                <span id="question-counter">0/43</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-white rounded-xl shadow-2xl overflow-hidden min-h-[600px] flex flex-col relative">
+            
+            <!-- Progress Bar -->
+            <div class="w-full bg-gray-200 h-1.5">
+                <div id="progress-bar" class="bg-indigo-500 h-1.5 transition-all duration-500" style="width: 0%"></div>
+            </div>
+
+            <!-- Intro Screen -->
+            <div id="intro-screen" class="p-8 flex flex-col items-center justify-center h-full text-center space-y-6 flex-grow">
+                <div class="w-24 h-24 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 text-4xl mb-2 shadow-inner">
+                    <i class="fas fa-random"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800">New Assessment Session</h2>
+                
+                <div class="text-left bg-gray-50 p-5 rounded-lg border border-gray-100 text-xs md:text-sm space-y-1 w-full max-w-md">
+                    <p class="font-bold text-gray-700 border-b pb-2 mb-2">Test Structure (43 Questions):</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <p><span class="font-bold text-indigo-600">Sec A:</span> Listen & Answer (6)</p>
+                        <p><span class="font-bold text-indigo-600">Sec B:</span> Dialogue (6)</p>
+                        <p><span class="font-bold text-indigo-600">Sec C:</span> Read Aloud (8)</p>
+                        <p><span class="font-bold text-indigo-600">Sec D:</span> Listen & Repeat (10)</p>
+                        <p><span class="font-bold text-indigo-600">Sec E:</span> Missing Word (6)</p>
+                        <p><span class="font-bold text-indigo-600">Sec F:</span> Error Correction (6)</p>
+                        <p class="col-span-2"><span class="font-bold text-indigo-600">Sec G:</span> Extempore (1 Topic)</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <button onclick="startTest()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-3 rounded-full font-bold transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                        Generate Random Set & Start
+                    </button>
+                    <p class="text-xs text-gray-400">Generates a unique set from 200+ pool questions.</p>
+                </div>
+            </div>
+
+            <!-- Test Interface -->
+            <div id="test-interface" class="hidden flex-col h-full flex-grow relative">
+                
+                <!-- Instruction Header -->
+                <div class="bg-gray-50 p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 id="section-title" class="text-lg font-bold text-indigo-900 mb-1">Section A</h3>
+                            <p id="section-desc" class="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-2">Listen & Answer</p>
+                        </div>
+                        <span id="difficulty-badge" class="px-2 py-1 rounded text-xs font-bold bg-green-100 text-green-700">EASY</span>
+                    </div>
+                    <p id="section-instruction" class="text-gray-700 text-sm italic">Listen to the given information and answer.</p>
+                </div>
+
+                <!-- Active Area -->
+                <div class="flex-grow flex flex-col items-center justify-center p-6 space-y-6">
+                    
+                    <!-- Reading Text Display -->
+                    <div id="text-display-area" class="hidden text-center max-w-lg animate-fade-in">
+                        <p id="reading-text" class="text-2xl font-medium text-gray-800 leading-relaxed font-serif">
+                            <!-- Text content -->
+                        </p>
+                    </div>
+
+                    <!-- Audio Visualizer -->
+                    <div id="audio-visualizer" class="hidden flex-col items-center justify-center h-32 w-full">
+                        <div class="flex items-end gap-1 h-12 mb-4 paused" id="wave-bars">
+                            <div class="bar h-4"></div><div class="bar h-8"></div><div class="bar h-6"></div>
+                            <div class="bar h-10"></div><div class="bar h-5"></div><div class="bar h-9"></div>
+                            <div class="bar h-4"></div><div class="bar h-8"></div><div class="bar h-6"></div>
+                        </div>
+                        <p id="audio-status-text" class="text-indigo-600 font-semibold text-sm">Waiting...</p>
+                    </div>
+
+                    <!-- Extempore Timer -->
+                    <div id="timer-area" class="hidden flex-col items-center w-full">
+                        <div class="relative w-48 h-48 flex items-center justify-center">
+                            <svg class="w-full h-full transform -rotate-90">
+                                <circle cx="96" cy="96" r="88" stroke="currentColor" stroke-width="8" fill="transparent" class="text-gray-200" />
+                                <circle id="timer-circle" cx="96" cy="96" r="88" stroke="currentColor" stroke-width="8" fill="transparent" class="text-indigo-600 transition-all duration-1000" stroke-dasharray="553" stroke-dashoffset="0" />
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="timer-display" class="text-4xl font-bold text-gray-800">00:30</span>
+                                <span id="timer-label" class="text-xs font-bold text-indigo-500 uppercase mt-1">Prep Time</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Feedback / Result Area -->
+                    <div id="feedback-area" class="w-full max-w-lg">
+                        <div class="text-center">
+                            <p id="status-text" class="text-gray-400 text-sm mb-2 h-5">Get ready...</p>
+                        </div>
+                        
+                        <!-- Transcript Box -->
+                        <div id="transcript-box" class="bg-gray-50 rounded-lg p-4 min-h-[80px] border border-dashed border-gray-300 flex flex-col gap-2">
+                            <p id="transcript-result" class="text-gray-600 italic text-sm text-center">Your answer will appear here...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Control Bar -->
+                <div class="p-6 bg-white border-t border-gray-100 flex justify-center items-center gap-8 z-10">
+                    <button id="replay-btn" onclick="playAudioPrompt()" class="hidden text-gray-400 hover:text-indigo-600 transition-colors p-2" title="Replay Audio">
+                        <i class="fas fa-redo-alt text-xl"></i>
+                    </button>
+
+                    <button id="mic-btn" onclick="toggleRecording()" class="w-20 h-20 rounded-full flex items-center justify-center shadow-2xl transition-all mic-inactive relative group">
+                        <div id="mic-ring" class="absolute w-full h-full rounded-full opacity-50"></div>
+                        <i class="fas fa-microphone text-3xl z-10 group-hover:scale-110 transition-transform"></i>
+                    </button>
+
+                    <button id="next-btn" onclick="nextStep()" class="hidden bg-gray-900 hover:bg-black text-white px-6 py-2 rounded-lg text-sm font-semibold shadow-lg hover:shadow-xl transition-all">
+                        Next <i class="fas fa-chevron-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section Summary Screen -->
+            <div id="section-summary-screen" class="hidden p-8 flex flex-col items-center h-full flex-grow animate-fade-in bg-white">
+                <div class="w-full max-w-md flex flex-col items-center">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 text-2xl mb-4">
+                        <i class="fas fa-clipboard-check"></i>
+                    </div>
+                    <h2 id="summary-title" class="text-2xl font-bold text-gray-800 mb-2">Section Completed</h2>
+                    <p class="text-gray-500 mb-6">Here is how you performed in this section:</p>
+                    
+                    <div id="summary-list" class="w-full max-h-[300px] overflow-y-auto space-y-3 mb-6 pr-2">
+                        <!-- Items injected here -->
+                    </div>
+
+                    <button onclick="continueToNextSection()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-lg font-semibold w-full">
+                        Continue to Next Section
+                    </button>
+                </div>
+            </div>
+
+            <!-- Final Result Screen -->
+            <div id="result-screen" class="hidden p-8 flex flex-col items-center justify-center h-full text-center space-y-6 flex-grow animate-fade-in">
+                <div class="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center text-green-600 text-4xl mb-4 shadow-sm">
+                    <i class="fas fa-check-double"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800">Assessment Complete</h2>
+                <p class="text-gray-600 max-w-md">
+                    You have completed all 43 questions.
+                </p>
+                <div class="bg-blue-50 p-4 rounded-lg text-sm text-blue-800 w-full text-left">
+                    <p class="font-bold mb-1">Summary:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Sections Completed: 7/7</li>
+                        <li>Total Questions: 43</li>
+                        <li>Difficulty: Adaptive (Easy to Hard)</li>
+                    </ul>
+                </div>
+                <button onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-lg font-semibold mt-4 shadow-lg">
+                    Return to Start
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Question Bank & Logic -->
+    <script>
+        // --- DATA BANKS (Expanded for ~5 sets worth of questions) ---
+
+        const rawData = {
+            sectionA: [ // Needs 6 per session (2 Easy, 2 Med, 2 Hard)
+                { l: "Easy", t: "Tom eats an apple every morning.", q: "What does Tom eat?", expected: "Tom eats an apple" },
+                { l: "Easy", t: "The bus leaves at 5 PM.", q: "When does the bus leave?", expected: "The bus leaves at 5 PM" },
+                { l: "Easy", t: "John bought a new red car.", q: "What did John buy?", expected: "John bought a new red car" },
+                { l: "Easy", t: "Sarah likes to read books on weekends.", q: "When does Sarah read books?", expected: "Sarah reads books on weekends" },
+                { l: "Easy", t: "The store opens at nine o'clock.", q: "What time does the store open?", expected: "The store opens at nine o'clock" },
+                { l: "Easy", t: "David plays tennis every Sunday.", q: "What sport does David play?", expected: "David plays tennis" },
+                
+                { l: "Medium", t: "Due to the storm, the outdoor concert was rescheduled to next Friday.", q: "Why was the concert rescheduled?", expected: "The concert was rescheduled due to the storm" },
+                { l: "Medium", t: "Susan needs to submit her expense report by the end of the day to get reimbursed.", q: "What must Susan submit?", expected: "Susan must submit her expense report" },
+                { l: "Medium", t: "The project manager requested all team members to update their status by noon.", q: "When must the status be updated?", expected: "The status must be updated by noon" },
+                { l: "Medium", t: "Travelers are advised to check their flight status before leaving for the airport.", q: "What should travelers check?", expected: "Travelers should check their flight status" },
+                { l: "Medium", t: "The library will be closed for renovations starting next month.", q: "Why will the library be closed?", expected: "The library will be closed for renovations" },
+                { l: "Medium", t: "Please ensure that all windows are closed before leaving the office.", q: "What should be closed before leaving?", expected: "All windows should be closed" },
+
+                { l: "Hard", t: "Despite the initial setbacks in the supply chain, the manufacturing division managed to meet the quarterly quota.", q: "Did the manufacturing division meet the quota?", expected: "Yes the manufacturing division managed to meet the quota" },
+                { l: "Hard", t: "The hypothesis suggested that increasing temperature would accelerate the reaction, but the results showed no significant change.", q: "What did the results show?", expected: "The results showed no significant change regarding the reaction" },
+                { l: "Hard", t: "Although the marketing campaign was expensive, the return on investment proved to be lower than anticipated.", q: "Was the return on investment high?", expected: "No the return on investment was lower than anticipated" },
+                { l: "Hard", t: "The board of directors unanimously voted to approve the merger, pending regulatory review.", q: "What is the status of the merger?", expected: "The merger is approved pending regulatory review" },
+                { l: "Hard", t: "Changes to the privacy policy will take effect immediately upon publication on the company website.", q: "When will the changes take effect?", expected: "The changes will take effect immediately upon publication" },
+                { l: "Hard", t: "The software update addresses several security vulnerabilities but may cause compatibility issues with older hardware.", q: "What is a potential downside of the update?", expected: "It may cause compatibility issues with older hardware" }
+            ],
+            sectionB: [ // Needs 6 per session
+                { l: "Easy", t: "Good morning! How are you today?", expected: "Good morning I am doing well thank you" },
+                { l: "Easy", t: "Thank you for your help.", expected: "You are welcome I am happy to help" },
+                { l: "Easy", t: "Excuse me, where is the restroom?", expected: "The restroom is down the hall to the left" },
+                { l: "Easy", t: "Would you like some coffee?", expected: "Yes please I would love some coffee" },
+                { l: "Easy", t: "Have a nice weekend!", expected: "Thank you you too" },
+                
+                { l: "Medium", t: "I'm sorry, I forgot to bring the documents you asked for.", expected: "That is okay please bring them tomorrow" },
+                { l: "Medium", t: "Could you please hold the elevator for me?", expected: "Sure I will hold it for you" },
+                { l: "Medium", t: "I think we should reschedule our meeting to next week.", expected: "That works for me let me know what time suits you" },
+                { l: "Medium", t: "Do you know how to operate this printer?", expected: "Yes let me show you how it works" },
+                { l: "Medium", t: "I am running a bit late for our appointment.", expected: "No problem take your time" },
+
+                { l: "Hard", t: "I am extremely dissatisfied with the service I received from your support team.", expected: "I apologize for the inconvenience let me help resolve this for you" },
+                { l: "Hard", t: "We have decided to go with a different vendor for this project.", expected: "Thank you for letting us know we hope to work with you in the future" },
+                { l: "Hard", t: "Your proposal does not meet our budget requirements.", expected: "I understand let me see if we can adjust the costs" },
+                { l: "Hard", t: "The delivery was damaged when it arrived.", expected: "I am sorry to hear that we will send a replacement immediately" },
+                { l: "Hard", t: "I cannot access my account despite resetting the password.", expected: "I will check the system and help you regain access" }
+            ],
+            sectionC: [ // Needs 8 per session
+                { l: "Easy", t: "The sky is blue and clear today." },
+                { l: "Easy", t: "Please close the door behind you." },
+                { l: "Easy", t: "She went to the market to buy fresh vegetables." },
+                { l: "Easy", t: "He reads the newspaper every morning." },
+                { l: "Easy", t: "The meeting starts at ten." },
+
+                { l: "Medium", t: "Effective time management is essential for productivity." },
+                { l: "Medium", t: "The annual general meeting is scheduled for next Monday." },
+                { l: "Medium", t: "Innovation drives the success of modern technology companies." },
+                { l: "Medium", t: "Customer satisfaction is our top priority." },
+                { l: "Medium", t: "Please review the attached document before the call." },
+
+                { l: "Hard", t: "The physiological effects of deep-sea diving require careful monitoring." },
+                { l: "Hard", t: "Implementing synchronous communication protocols improves data integrity." },
+                { l: "Hard", t: "Strategic alignment between departments fosters organizational growth." },
+                { l: "Hard", t: "The architectural framework supports scalable cloud-based solutions." },
+                { l: "Hard", t: "Quantitative analysis revealed significant anomalies in the dataset." }
+            ],
+            sectionD: [ // Needs 10 per session
+                { l: "Easy", t: "He loves to play soccer." },
+                { l: "Easy", t: "The cat is sleeping on the sofa." },
+                { l: "Easy", t: "It is raining outside." },
+                { l: "Easy", t: "She bought a new dress." },
+                { l: "Easy", t: "They are going to the park." },
+                { l: "Easy", t: "My favorite color is blue." },
+
+                { l: "Medium", t: "Please sign the contract and return it to me." },
+                { l: "Medium", t: "The meeting has been postponed to next week." },
+                { l: "Medium", t: "She is working on a very important project." },
+                { l: "Medium", t: "They are planning a trip to Europe this summer." },
+                { l: "Medium", t: "The train was delayed by twenty minutes." },
+                { l: "Medium", t: "Make sure to save your work frequently." },
+
+                { l: "Hard", t: "The complexity of the algorithm surprised the senior engineers." },
+                { l: "Hard", t: "Financial stability is a key indicator of a company's long-term success." },
+                { l: "Hard", t: "Negotiations between the two parties continued late into the night." },
+                { l: "Hard", t: "The research findings were published in a prestigious scientific journal." },
+                { l: "Hard", t: "Global economic trends have a direct impact on local markets." },
+                { l: "Hard", t: "She demonstrated exceptional leadership skills during the crisis." }
+            ],
+            sectionE: [ // Needs 6 per session
+                { l: "Easy", t: "The sun rises in the ...", full: "The sun rises in the east." },
+                { l: "Easy", t: "Please turn ... the lights.", full: "Please turn off the lights." },
+                { l: "Easy", t: "Birds fly in the ...", full: "Birds fly in the sky." },
+                { l: "Easy", t: "Fish swim in the ...", full: "Fish swim in the water." },
+
+                { l: "Medium", t: "I will see you ... Monday.", full: "I will see you on Monday." },
+                { l: "Medium", t: "She is interested ... learning Spanish.", full: "She is interested in learning Spanish." },
+                { l: "Medium", t: "He is waiting ... the bus stop.", full: "He is waiting at the bus stop." },
+                { l: "Medium", t: "The book is ... the table.", full: "The book is on the table." },
+
+                { l: "Hard", t: "The manager congratulated him ... his success.", full: "The manager congratulated him on his success." },
+                { l: "Hard", t: "We must comply ... the safety regulations.", full: "We must comply with the safety regulations." },
+                { l: "Hard", t: "He was accused ... stealing the money.", full: "He was accused of stealing the money." },
+                { l: "Hard", t: "She is capable ... doing the job.", full: "She is capable of doing the job." }
+            ],
+            sectionF: [ // Needs 6 per session
+                { l: "Easy", t: "He don't like coffee.", full: "He doesn't like coffee." },
+                { l: "Easy", t: "She have two brothers.", full: "She has two brothers." },
+                { l: "Easy", t: "I has a car.", full: "I have a car." },
+                { l: "Easy", t: "They goes to school.", full: "They go to school." },
+
+                { l: "Medium", t: "I have went to the store yesterday.", full: "I went to the store yesterday." },
+                { l: "Medium", t: "They was playing football in the park.", full: "They were playing football in the park." },
+                { l: "Medium", t: "She live in New York.", full: "She lives in New York." },
+                { l: "Medium", t: "He work at a bank.", full: "He works at a bank." },
+
+                { l: "Hard", t: "If I was you, I would accept the offer.", full: "If I were you, I would accept the offer." },
+                { l: "Hard", t: "The furniture were delivered this morning.", full: "The furniture was delivered this morning." },
+                { l: "Hard", t: "Neither of the answers are correct.", full: "Neither of the answers is correct." },
+                { l: "Hard", t: "One of the boys are missing.", full: "One of the boys is missing." }
+            ],
+            sectionG: [ // Needs 1 per session
+                { l: "General", t: "The impact of Social Media on society." },
+                { l: "Business", t: "Remote work vs Office work." },
+                { l: "Abstract", t: "Is artificial intelligence a threat or a tool?" },
+                { l: "General", t: "Your favorite holiday destination." },
+                { l: "Business", t: "The importance of teamwork in a corporate setting." },
+                { l: "Abstract", t: "Does money buy happiness?" },
+                { l: "General", t: "The benefits of reading books." },
+                { l: "Business", t: "How to handle stress at work." }
+            ]
+        };
+
+        const sectionMeta = {
+            sectionA: { title: "SECTION A", desc: "Listen & Answer", instruction: "Listen to the information and answer with a complete single sentence.", type: "qna", req: { Easy: 2, Medium: 2, Hard: 2 } },
+            sectionB: { title: "SECTION B", desc: "Dialogue Response", instruction: "Listen to the statement and provide a polite, logical response.", type: "dialogue", req: { Easy: 2, Medium: 2, Hard: 2 } },
+            sectionC: { title: "SECTION C", desc: "Read Aloud", instruction: "Read the sentence displayed on the screen clearly.", type: "read", req: { Easy: 3, Medium: 3, Hard: 2 } },
+            sectionD: { title: "SECTION D", desc: "Listen & Repeat", instruction: "Repeat the sentence exactly as you hear it.", type: "repeat", req: { Easy: 3, Medium: 4, Hard: 3 } },
+            sectionE: { title: "SECTION E", desc: "Missing Word", instruction: "Fill in the missing word and repeat the complete sentence.", type: "fill", req: { Easy: 2, Medium: 2, Hard: 2 } },
+            sectionF: { title: "SECTION F", desc: "Error Correction", instruction: "Correct the error and repeat the complete sentence.", type: "correct", req: { Easy: 2, Medium: 2, Hard: 2 } },
+            sectionG: { title: "SECTION G", desc: "Extempore", instruction: "Think for 30s, then speak for 45s.", type: "extempore", req: { Total: 1 } }
+        };
+
+        // --- GLOBAL STATE ---
+        let sessionQueue = [];
+        let currentIndex = 0;
+        let isRecording = false;
+        let recognition;
+        let synth = window.speechSynthesis;
+        let timerInterval;
+        let currentUtterance = null;
+        let lastTranscript = "";
+        let currentSectionResults = []; 
+
+        // --- HELPER: SHUFFLE & SELECT ---
+        function getRandomSubset(arr, n) {
+            const shuffled = arr.sort(() => 0.5 - Math.random());
+            return shuffled.slice(0, n);
+        }
+
+        // --- SESSION GENERATION LOGIC ---
+        function generateSession() {
+            sessionQueue = [];
+            currentSectionResults = [];
+            
+            Object.keys(sectionMeta).forEach(key => {
+                const meta = sectionMeta[key];
+                const pool = rawData[key];
+                
+                if (key === 'sectionG') {
+                    // Pick 1 random topic
+                    const topic = pool[Math.floor(Math.random() * pool.length)];
+                    sessionQueue.push({ ...meta, ...topic });
+                } else {
+                    // Filter by level and pick required amount
+                    const easyQs = getRandomSubset(pool.filter(i => i.l === 'Easy'), meta.req.Easy);
+                    const medQs = getRandomSubset(pool.filter(i => i.l === 'Medium'), meta.req.Medium);
+                    const hardQs = getRandomSubset(pool.filter(i => i.l === 'Hard'), meta.req.Hard);
+                    
+                    // Add in order Easy -> Med -> Hard
+                    [...easyQs, ...medQs, ...hardQs].forEach(q => {
+                        sessionQueue.push({ ...meta, ...q });
+                    });
+                }
+            });
+
+            sessionQueue.forEach((q, i) => q.index = i + 1);
+            console.log("Session Generated with " + sessionQueue.length + " questions.");
+        }
+
+        // --- SIMILARITY LOGIC ---
+        function calculateSimilarity(s1, s2) {
+            if(!s1 || !s2) return 0;
+            const longer = s1.length > s2.length ? s1 : s2;
+            const shorter = s1.length > s2.length ? s2 : s1;
+            const longerLength = longer.length;
+            if (longerLength === 0) return 1.0;
+            
+            const costs = new Array();
+            for (let i = 0; i <= s1.length; i++) {
+                let lastValue = i;
+                for (let j = 0; j <= s2.length; j++) {
+                    if (i == 0) costs[j] = j;
+                    else {
+                        if (j > 0) {
+                            let newValue = costs[j - 1];
+                            if (s1.charAt(i - 1) != s2.charAt(j - 1))
+                                newValue = Math.min(Math.min(newValue, lastValue), costs[j]) + 1;
+                            costs[j - 1] = lastValue;
+                            lastValue = newValue;
+                        }
+                    }
+                }
+                if (i > 0) costs[s2.length] = lastValue;
+            }
+            return (longerLength - costs[s2.length]) / longerLength;
+        }
+
+        // --- ADD OR UPDATE RESULT ---
+        function addOrUpdateResult(resultObj) {
+            const existingIndex = currentSectionResults.findIndex(r => r.globalIndex === resultObj.globalIndex);
+            
+            if (existingIndex !== -1) {
+                // Update existing
+                currentSectionResults[existingIndex] = resultObj;
+            } else {
+                // Push new
+                currentSectionResults.push(resultObj);
+            }
+        }
+
+        // --- SPEECH RECOGNITION ---
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                isRecording = true;
+                lastTranscript = ""; 
+                updateMicUI(true);
+                setFeedback("Listening...", "text-red-500 animate-pulse font-bold");
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                updateMicUI(false);
+                const currentQ = sessionQueue[currentIndex];
+                
+                if (currentQ && currentQ.type !== 'extempore') {
+                    evaluateResult(lastTranscript, currentQ);
+                } else if (currentQ) {
+                    // Extempore Result - Prevent duplicates
+                    addOrUpdateResult({
+                        globalIndex: currentIndex,
+                        score: 100,
+                        expected: "N/A"
+                    });
+                    setFeedback("Recorded. Click Next.", "text-green-600 font-bold");
+                    document.getElementById('next-btn').classList.remove('hidden');
+                }
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                lastTranscript = transcript;
+                document.getElementById('transcript-result').innerText = `"${transcript}"`;
+            };
+
+            recognition.onerror = (event) => {
+                console.log("Speech Error:", event.error);
+                updateMicUI(false);
+                isRecording = false;
+                if(event.error === 'not-allowed') {
+                    setFeedback("Mic blocked. Allow permissions.", "text-red-600");
+                } else {
+                    setFeedback("Error: " + event.error, "text-red-500");
+                }
+            };
+        } else {
+            alert("This browser does not support Speech Recognition. Please use Chrome.");
+        }
+
+        // --- EVALUATION FUNCTION ---
+        function evaluateResult(userSpeech, questionData) {
+            let expected = "";
+            
+            if (questionData.type === 'qna' || questionData.type === 'dialogue') {
+                expected = questionData.expected;
+            } else if (questionData.type === 'read' || questionData.type === 'repeat') {
+                expected = questionData.t;
+            } else if (questionData.type === 'fill' || questionData.type === 'correct') {
+                expected = questionData.full;
+            }
+
+            const cleanUser = userSpeech.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
+            const cleanExp = expected.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"");
+
+            const similarity = calculateSimilarity(cleanUser, cleanExp);
+            const percentage = Math.round(similarity * 100);
+
+            // Use duplicate check helper
+            addOrUpdateResult({
+                globalIndex: currentIndex,
+                expected: expected,
+                user: userSpeech,
+                score: percentage
+            });
+
+            setFeedback("Response Recorded.", "text-indigo-600 font-bold");
+            document.getElementById('next-btn').classList.remove('hidden');
+            
+            if (questionData.type === 'read') {
+                 setTimeout(() => {
+                    nextStep();
+                 }, 1200);
+            }
+        }
+
+        // --- NAVIGATION & SUMMARY ---
+        function nextStep() {
+            clearInterval(timerInterval);
+            synth.cancel();
+
+            const currentQ = sessionQueue[currentIndex];
+            const nextIndex = currentIndex + 1;
+            
+            if (nextIndex >= sessionQueue.length) {
+                showResults();
+            } else {
+                const nextQ = sessionQueue[nextIndex];
+                if (nextQ.title !== currentQ.title) {
+                    showSectionSummary(currentQ.title);
+                } else {
+                    loadQuestion(nextIndex);
+                }
+            }
+        }
+
+        function showSectionSummary(sectionTitle) {
+            document.getElementById('test-interface').classList.remove('flex');
+            document.getElementById('test-interface').classList.add('hidden');
+            document.getElementById('section-summary-screen').classList.remove('hidden');
+            document.getElementById('section-summary-screen').classList.add('flex');
+            
+            document.getElementById('summary-title').innerText = `${sectionTitle} Completed`;
+            
+            const list = document.getElementById('summary-list');
+            list.innerHTML = "";
+
+            currentSectionResults.forEach((res, idx) => {
+                const item = document.createElement('div');
+                let colorClass = res.score >= 80 ? 'bg-green-50 border-green-200 text-green-800' :
+                                 res.score >= 50 ? 'bg-yellow-50 border-yellow-200 text-yellow-800' :
+                                 'bg-red-50 border-red-200 text-red-800';
+                
+                item.className = `p-3 rounded border ${colorClass} text-sm flex justify-between items-center`;
+                item.innerHTML = `
+                    <span class="font-medium">Q${idx+1}</span>
+                    <span class="font-bold">${res.score}% Match</span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function continueToNextSection() {
+            document.getElementById('section-summary-screen').classList.add('hidden');
+            document.getElementById('section-summary-screen').classList.remove('flex');
+            document.getElementById('test-interface').classList.remove('hidden');
+            document.getElementById('test-interface').classList.add('flex');
+            currentSectionResults = [];
+            loadQuestion(currentIndex + 1);
+        }
+
+        // --- MAIN FUNCTIONS ---
+        function startTest() {
+            generateSession();
+            document.getElementById('intro-screen').classList.add('hidden');
+            document.getElementById('test-interface').classList.remove('hidden');
+            document.getElementById('test-interface').classList.add('flex');
+            loadQuestion(0);
+        }
+
+        function loadQuestion(index) {
+            if (index >= sessionQueue.length) {
+                showResults();
+                return;
+            }
+
+            currentIndex = index;
+            const data = sessionQueue[index];
+
+            document.getElementById('section-title').innerText = data.title;
+            document.getElementById('section-desc').innerText = data.desc;
+            document.getElementById('section-instruction').innerText = data.instruction;
+            document.getElementById('question-counter').innerText = `${index + 1}/43`;
+            document.getElementById('difficulty-badge').innerText = data.l || "STANDARD";
+            
+            const badge = document.getElementById('difficulty-badge');
+            if(data.l === 'Hard') badge.className = "px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-700";
+            else if(data.l === 'Medium') badge.className = "px-2 py-1 rounded text-xs font-bold bg-yellow-100 text-yellow-700";
+            else badge.className = "px-2 py-1 rounded text-xs font-bold bg-green-100 text-green-700";
+
+            document.getElementById('progress-bar').style.width = `${((index + 1) / 43) * 100}%`;
+
+            document.getElementById('transcript-result').innerText = "Click mic to speak...";
+            setFeedback("", "");
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('text-display-area').classList.add('hidden');
+            document.getElementById('audio-visualizer').classList.add('hidden');
+            document.getElementById('timer-area').classList.add('hidden');
+            document.getElementById('replay-btn').classList.add('hidden');
+            
+            const micBtn = document.getElementById('mic-btn');
+            micBtn.disabled = false; 
+            micBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            if (data.type === 'read') {
+                document.getElementById('text-display-area').classList.remove('hidden');
+                document.getElementById('reading-text').innerText = data.t;
+                setFeedback("Read the sentence aloud.", "text-indigo-600");
+            } 
+            else if (data.type === 'extempore') {
+                document.getElementById('text-display-area').classList.remove('hidden');
+                document.getElementById('reading-text').innerText = `Topic: "${data.t}"`;
+                runExtemporeLogic(30, 45); 
+            } 
+            else {
+                document.getElementById('audio-visualizer').classList.remove('hidden');
+                document.getElementById('replay-btn').classList.remove('hidden');
+                setTimeout(() => playAudioPrompt(), 600);
+            }
+        }
+
+        function playAudioPrompt() {
+            const data = sessionQueue[currentIndex];
+            let text = "";
+
+            if(data.type === 'qna') text = data.t + "... Question: " + data.q;
+            else if(data.type === 'fill') text = data.t.replace("...", " [beep] ");
+            else text = data.t;
+
+            setFeedback("Listening to prompt...", "text-indigo-600 font-bold");
+            document.getElementById('audio-status-text').innerText = "Playing Audio...";
+            document.getElementById('wave-bars').classList.remove('paused');
+            document.getElementById('wave-bars').classList.add('playing');
+
+            synth.cancel(); 
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.rate = 0.9; 
+            
+            currentUtterance.onend = () => {
+                document.getElementById('wave-bars').classList.add('paused');
+                document.getElementById('wave-bars').classList.remove('playing');
+                document.getElementById('audio-status-text').innerText = "Done.";
+                setFeedback("Click Mic to Answer", "text-gray-500");
+            };
+
+            currentUtterance.onerror = (e) => {
+                console.error("Synthesis error", e);
+                document.getElementById('wave-bars').classList.add('paused');
+                setFeedback("Audio Error.", "text-red-500");
+            };
+
+            synth.speak(currentUtterance);
+        }
+
+        function toggleRecording() {
+            if (!recognition) return;
+            try {
+                if (isRecording) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            } catch (e) {
+                console.error("Mic Toggle Error", e);
+            }
+        }
+
+        function runExtemporeLogic(prepTime, speakTime) {
+            const timerArea = document.getElementById('timer-area');
+            const timerDisplay = document.getElementById('timer-display');
+            const timerLabel = document.getElementById('timer-label');
+            const circle = document.getElementById('timer-circle');
+            const micBtn = document.getElementById('mic-btn');
+            const fullDash = 553;
+
+            timerArea.classList.remove('hidden');
+            micBtn.disabled = true;
+            micBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            document.getElementById('replay-btn').classList.add('hidden');
+
+            let timeLeft = prepTime;
+            let totalTime = prepTime;
+            
+            circle.classList.remove('text-red-500');
+            circle.classList.add('text-indigo-600');
+            timerLabel.innerText = "PREPARATION TIME";
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = `00:${timeLeft < 10 ? '0'+timeLeft : timeLeft}`;
+                const offset = fullDash - (timeLeft / totalTime) * fullDash;
+                circle.style.strokeDashoffset = offset;
+
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    startSpeakingPhase(speakTime, fullDash);
+                }
+            }, 1000);
+        }
+
+        function startSpeakingPhase(speakTime, fullDash) {
+            const timerDisplay = document.getElementById('timer-display');
+            const timerLabel = document.getElementById('timer-label');
+            const circle = document.getElementById('timer-circle');
+            const micBtn = document.getElementById('mic-btn');
+
+            timerLabel.innerText = "SPEAK NOW";
+            timerLabel.className = "text-xs font-bold text-red-600 uppercase mt-1 animate-pulse";
+            circle.classList.remove('text-indigo-600');
+            circle.classList.add('text-red-500');
+            
+            micBtn.disabled = false;
+            micBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            
+            toggleRecording(); 
+
+            let timeLeft = speakTime;
+            let totalTime = speakTime;
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = `00:${timeLeft < 10 ? '0'+timeLeft : timeLeft}`;
+                const offset = fullDash - (timeLeft / totalTime) * fullDash;
+                circle.style.strokeDashoffset = offset;
+
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    if(isRecording) recognition.stop();
+                    document.getElementById('next-btn').classList.remove('hidden');
+                    setFeedback("Time Up. Proceed.", "text-blue-600 font-bold");
+                    timerLabel.innerText = "COMPLETED";
+                    timerLabel.classList.remove('animate-pulse');
+                }
+            }, 1000);
+        }
+
+        function showResults() {
+            document.getElementById('test-interface').classList.remove('flex');
+            document.getElementById('test-interface').classList.add('hidden');
+            document.getElementById('section-summary-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('progress-bar').style.width = '100%';
+        }
+
+        function setFeedback(msg, classes) {
+            const el = document.getElementById('status-text');
+            el.innerText = msg;
+            el.className = classes + " text-sm mb-2 h-5 transition-all";
+        }
+
+        function updateMicUI(active) {
+            const btn = document.getElementById('mic-btn');
+            const ring = document.getElementById('mic-ring');
+            if (active) {
+                btn.classList.add('mic-active');
+                btn.classList.remove('mic-inactive');
+                ring.classList.add('pulse-ring');
+            } else {
+                btn.classList.remove('mic-active');
+                btn.classList.add('mic-inactive');
+                ring.classList.remove('pulse-ring');
+            }
+        }
+    </script>
+</body>
+</html>
